@@ -1,0 +1,98 @@
+export const activitiesData = [
+  {
+    id: 'act-1',
+    title: 'Pembinaan & Uji Praktik TKBT Tingkat 2 Kemnaker RI — Batch Yogyakarta',
+    category: 'Praktik Lapangan',
+    year: '2026',
+    date: '19 April 2026',
+    location: 'Training Center Yogyakarta',
+    participants: '20 Peserta Industri Konstruksi & Telekomunikasi',
+    image: '/images/hero-tkbt.jpg',
+    description:
+      'Peserta mempraktikkan pemasangan sistem penahan jatuh ganda, traversing horizontal, dan teknik penyelamatan korban tergantung pada menara pelatihan ketinggian.',
+  },
+  {
+    id: 'act-2',
+    title: 'In-House Training Penanggulangan Kebakaran Kelas D — PT Semen Nusantara',
+    category: 'In-House Training',
+    year: '2026',
+    date: '05 April 2026',
+    location: 'Cilacap, Jawa Tengah',
+    participants: '28 Personel Operasional & Security Pabrik',
+    image: '/images/training-fire.jpg',
+    description:
+      'Pelatihan langsung di area fasilitas klien meliputi inspeksi hidran, teknik pemadaman api awal dengan karung basah, dan pengoperasian APAR dry chemical powder.',
+  },
+  {
+    id: 'act-3',
+    title: 'Pembinaan Calon Ahli K3 Umum Nasional — Sesi Seminar Laporan PKL',
+    category: 'Pelatihan Publik',
+    year: '2026',
+    date: '22 Maret 2026',
+    location: 'Yogyakarta',
+    participants: '25 Calon Ahli K3 Umum',
+    image: '/images/training-classroom.jpg',
+    description:
+      'Presentasi hasil observasi penerapan norma K3 di perusahaan mitra dan evaluasi komprehensif bersama pengawas ketenagakerjaan Kemnaker RI.',
+  },
+  {
+    id: 'act-4',
+    title: 'Uji Kompetensi Operator Forklift Kelas II & Pemeriksaan Harian Unit',
+    category: 'Uji Kompetensi',
+    year: '2026',
+    date: '08 Maret 2026',
+    location: 'Kawasan Industri Terboyo, Semarang',
+    participants: '18 Operator Logistik & Pergudangan',
+    image: '/images/training-forklift.jpg',
+    description:
+      'Pelaksanaan uji teori load chart serta uji praktik manuver presisi pengangkatan beban di lorong gudang bertingkat.',
+  },
+  {
+    id: 'act-5',
+    title: 'Audit Persiapan Penerapan SMK3 & Inspeksi Lapangan Industri Manufaktur',
+    category: 'In-House Training',
+    year: '2025',
+    date: '14 November 2025',
+    location: 'Karawang, Jawa Barat',
+    participants: 'Tim P2K3 & Kepala Departemen Produksi',
+    image: '/images/hero-catalog.jpg',
+    description:
+      'Pendampingan pemetaan 166 kriteria PP No. 50 Tahun 2012 serta peninjauan kondisi keselamatan mesin dan jalur evakuasi pabrik.',
+  },
+  {
+    id: 'act-6',
+    title: 'Pelatihan Teknisi K3 Listrik & Praktik Prosedur LOTO Panel Tegangan Menengah',
+    category: 'Uji Kompetensi',
+    year: '2025',
+    date: '18 Oktober 2025',
+    location: 'Jakarta Selatan',
+    participants: '20 Teknisi Pemeliharaan Kelistrikan',
+    image: '/images/wizard-panel.jpg',
+    description:
+      'Praktik pengukuran tahanan pentanahan, verifikasi energi nol, dan pemasangan perangkat Lockout Tagout pada panel distribusi listrik.',
+  },
+  {
+    id: 'act-7',
+    title: 'Workshop Penyusunan HIRADC & Investigasi Insiden Kerja Berbasis SCAT',
+    category: 'Pelatihan Publik',
+    year: '2025',
+    date: '25 Agustus 2025',
+    location: 'Yogyakarta',
+    participants: '30 Staf HSE & Supervisor Lapangan',
+    image: '/images/training-classroom.jpg',
+    description:
+      'Diskusi kelompok terarah membedah studi kasus kecelakaan industri serta penyusunan matriks pengendalian risiko operasional.',
+  },
+  {
+    id: 'act-8',
+    title: 'Simulasi Tanggap Darurat Kebakaran & Evakuasi Gedung Bertingkat',
+    category: 'Praktik Lapangan',
+    year: '2024',
+    date: '12 Desember 2024',
+    location: 'Surabaya, Jawa Timur',
+    participants: '40 Anggota Emergency Response Team',
+    image: '/images/training-fire.jpg',
+    description:
+      'Simulasi terpadu evakuasi penghuni gedung, koordinasi komando darurat, hingga penanganan pertolongan pertama korban asap.',
+  },
+];

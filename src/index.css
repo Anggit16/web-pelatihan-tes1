@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #15549A;
+  --color-primary-hover: #1D63B8;
+  --color-navy-deep: #06142E;
+  --color-navy-panel: #081733;
+  --color-bg-base: #FFFFFF;
+  --color-bg-subtle: #F4F7FB;
+  --color-text-main: #1E293B;
+  --color-text-muted: #64748B;
+  --color-border-subtle: #E2E8F0;
+  --color-success: #16A34A;
+  --radius-pill: 9999px;
+  --radius-card: 12px;
+  --radius-media: 16px;
+  --shadow-card: 0 1px 3px rgba(6, 20, 46, 0.06), 0 1px 2px rgba(6, 20, 46, 0.04);
+  --shadow-card-hover: 0 8px 20px rgba(6, 20, 46, 0.08);
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--color-text-main);
+  background-color: var(--color-bg-base);
+}
+
+body {
+  overflow-x: hidden;
+}
+
+/* Heading typography precision */
+h1, h2, h3, h4 {
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+
+/* Subtle custom focus ring matching primary corporate blue */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Hide scrollbar on horizontal tab bars while preserving scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
