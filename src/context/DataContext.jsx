@@ -2,105 +2,21 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { trainingsData } from '../data/trainings';
 import { articlesData } from '../data/articles';
 import { activitiesData } from '../data/activities';
+import { apiRequest } from '../lib/api';
+import { useAdminAuth } from './AdminAuthContext';
 
 const TRAININGS_KEY = 'fc_trainings_v1';
-const REGISTRATIONS_KEY = 'fc_registrations_v1';
 const ARTICLES_KEY = 'fc_articles_v1';
 const ACTIVITIES_KEY = 'fc_activities_v1';
 
-const initialRegistrations = [
-  {
-    id: 'REG-2026-001',
-    source: 'Detail Pelatihan',
-    trainingTitle:
-      'Pembinaan dan Sertifikasi Tenaga Kerja Bangunan Tinggi (TKBT) Tingkat 2 by KEMNAKER RI',
-    applicantName: 'Budi Hartono',
-    companyName: 'PT Wijaya Karya Industri',
-    email: 'budi.hartono@wikaindustri.co.id',
-    phone: '081298765432',
-    participants: 6,
-    method: 'Offline',
-    cityLocation: 'Yogyakarta',
-    preferredDate: '2026-05-18',
-    notes: 'Pilihan jadwal: Batch Mei 2026 (18 – 21 Mei 2026 - Training Center Yogyakarta)',
-    status: 'Menunggu',
-    createdAt: '07 Des 2026, 09:15 WIB',
-  },
-  {
-    id: 'REG-2026-002',
-    source: 'Wizard In-House',
-    trainingTitle: 'Pembinaan Calon Ahli Keselamatan dan Kesehatan Kerja (AK3) Umum by KEMNAKER RI',
-    applicantName: 'Ratna Sari Dewi',
-    picPosition: 'HSE Coordinator',
-    companyName: 'PT Semen Nusantara Tbk',
-    email: 'ratna.dewi@semennusantara.co.id',
-    phone: '081345678910',
-    participants: 15,
-    method: 'In-House',
-    cityLocation: 'Cilacap, Jawa Tengah',
-    preferredDate: '2026-06-08',
-    notes: 'Pengajuan kelas In-House Training untuk tim departemen produksi dan maintenance.',
-    status: 'Menunggu',
-    createdAt: '07 Des 2026, 10:40 WIB',
-  },
-  {
-    id: 'REG-2026-003',
-    source: 'Detail Pelatihan',
-    trainingTitle:
-      'Pembinaan dan Sertifikasi Operator Forklift Kelas II (Kapasitas ≤ 15 Ton) by KEMNAKER RI',
-    applicantName: 'Agung Prasetyo',
-    companyName: 'PT Astra Otoparts Manufaktur',
-    email: 'agung.p@astraotoparts.co.id',
-    phone: '081567891234',
-    participants: 4,
-    method: 'Offline',
-    cityLocation: 'Semarang',
-    preferredDate: '2026-06-10',
-    notes: 'Mohon dikirimkan invoice proforma dan daftar kelengkapan berkas SIO.',
-    status: 'Diterima',
-    createdAt: '06 Des 2026, 14:20 WIB',
-  },
-  {
-    id: 'REG-2026-004',
-    source: 'Wizard In-House',
-    trainingTitle: 'Pembinaan dan Sertifikasi Petugas Peran Kebakaran Kelas D by KEMNAKER RI',
-    applicantName: 'Dimas Nugraha',
-    picPosition: 'HR & GA Manager',
-    companyName: 'PT Pelabuhan Indonesia',
-    email: 'dimas.n@pelindo-logistik.co.id',
-    phone: '081788990011',
-    participants: 20,
-    method: 'In-House',
-    cityLocation: 'Surabaya',
-    preferredDate: '2026-07-14',
-    notes: 'Simulasi APAR dilaksanakan di halaman area terminal logistik.',
-    status: 'Diterima',
-    createdAt: '05 Des 2026, 16:05 WIB',
-  },
-  {
-    id: 'REG-2026-005',
-    source: 'Kontak',
-    trainingTitle: 'Workshop Penyusunan HIRADC dan JSA Praktis',
-    applicantName: 'Hendra Wijaya',
-    companyName: 'CV Mandiri Teknik',
-    email: 'hendra@mandiriteknik.id',
-    phone: '085211223344',
-    participants: 2,
-    method: 'Online',
-    cityLocation: 'Daring Nasional',
-    preferredDate: '2026-05-22',
-    notes: 'Jadwal bentrok dengan audit internal klien, minta penjadwalan ulang bulan depan.',
-    status: 'Ditolak',
-    createdAt: '04 Des 2026, 11:30 WIB',
-  },
-];
+const legacyRegistrationsKey = 'fc_registrations_v1';
 
 function loadStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
+    if (raw === null) return fallback;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
+    return Array.isArray(parsed) ? parsed : fallback;
   } catch {
     return fallback;
   }
@@ -109,12 +25,39 @@ function loadStorage(key, fallback) {
 const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
+  const { isAuthenticated } = useAdminAuth();
   const [trainings, setTrainings] = useState(() => loadStorage(TRAININGS_KEY, trainingsData));
-  const [registrations, setRegistrations] = useState(() =>
-    loadStorage(REGISTRATIONS_KEY, initialRegistrations)
-  );
+  const [registrations, setRegistrations] = useState([]);
+  const [registrationsLoading, setRegistrationsLoading] = useState(false);
   const [articles, setArticles] = useState(() => loadStorage(ARTICLES_KEY, articlesData));
   const [activities, setActivities] = useState(() => loadStorage(ACTIVITIES_KEY, activitiesData));
+  const trainingApiConnected = React.useRef(false);
+  const trainingApiCheck = React.useRef(null);
+
+  useEffect(() => {
+    try {
+      localStorage.removeItem(legacyRegistrationsKey);
+    } catch {
+      // Abaikan jika penyimpanan browser tidak tersedia.
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    trainingApiCheck.current = apiRequest('/trainings')
+      .then((response) => {
+        trainingApiConnected.current = true;
+        if (active && Array.isArray(response.data)) setTrainings(response.data);
+      })
+      .catch((error) => {
+        if (error.status) trainingApiConnected.current = true;
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -125,12 +68,51 @@ export function DataProvider({ children }) {
   }, [trainings]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(REGISTRATIONS_KEY, JSON.stringify(registrations));
-    } catch {
-      // Abaikan
+    const syncTrainingsFromOtherTab = (event) => {
+      if (event.key !== TRAININGS_KEY) return;
+      if (event.newValue === null) {
+        setTrainings(trainingsData);
+        return;
+      }
+
+      try {
+        const nextTrainings = JSON.parse(event.newValue);
+        if (Array.isArray(nextTrainings)) setTrainings(nextTrainings);
+      } catch {
+        // Abaikan nilai penyimpanan yang tidak valid.
+      }
+    };
+
+    window.addEventListener('storage', syncTrainingsFromOtherTab);
+    return () => window.removeEventListener('storage', syncTrainingsFromOtherTab);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated) {
+      setRegistrations([]);
+      setRegistrationsLoading(false);
+      return () => {
+        active = false;
+      };
     }
-  }, [registrations]);
+
+    setRegistrationsLoading(true);
+    apiRequest('/admin/registrations')
+      .then((response) => {
+        if (active && Array.isArray(response.data)) setRegistrations(response.data);
+      })
+      .catch(() => {
+        if (active) setRegistrations([]);
+      })
+      .finally(() => {
+        if (active) setRegistrationsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     try {
@@ -149,51 +131,67 @@ export function DataProvider({ children }) {
   }, [activities]);
 
   // === Pelatihan CRUD ===
-  const addTraining = useCallback((newTraining) => {
+  const addTraining = useCallback(async (newTraining) => {
+    await trainingApiCheck.current;
+    if (trainingApiConnected.current) {
+      const response = await apiRequest('/trainings', { method: 'POST', body: newTraining });
+      setTrainings((prev) => [response.data, ...prev.filter((item) => item.id !== response.data.id)]);
+      return response.data;
+    }
+
     setTrainings((prev) => [newTraining, ...prev]);
+    return newTraining;
   }, []);
 
-  const updateTraining = useCallback((id, updatedFields) => {
+  const updateTraining = useCallback(async (id, updatedFields) => {
+    await trainingApiCheck.current;
+    let savedTraining = { id, ...updatedFields };
+    if (trainingApiConnected.current) {
+      const response = await apiRequest(`/trainings/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: updatedFields,
+      });
+      savedTraining = response.data;
+    }
+
     setTrainings((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updatedFields } : item))
+      prev.map((item) => (item.id === id ? { ...item, ...savedTraining } : item))
     );
+    return savedTraining;
   }, []);
 
-  const deleteTraining = useCallback((id) => {
+  const deleteTraining = useCallback(async (id) => {
+    await trainingApiCheck.current;
+    if (trainingApiConnected.current) {
+      await apiRequest(`/trainings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }
     setTrainings((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   // === Pendaftaran Masuk ===
-  const addRegistration = useCallback((payload) => {
-    const now = new Date();
-    const formattedDate = now.toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
+  const addRegistration = useCallback(async (payload) => {
+    const isManual = payload.source === 'Input Admin';
+    const response = await apiRequest(isManual ? '/admin/registrations' : '/registrations', {
+      method: 'POST',
+      body: payload,
     });
-    const formattedTime = now.toLocaleTimeString('id-ID', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    const newItem = {
-      id: `REG-2026-${String(Math.floor(100 + Math.random() * 900))}`,
-      status: 'Menunggu',
-      createdAt: `${formattedDate}, ${formattedTime} WIB`,
-      ...payload,
-    };
-
-    setRegistrations((prev) => [newItem, ...prev]);
-    return newItem;
+    setRegistrations((prev) => [response.data, ...prev]);
+    return response.data;
   }, []);
 
-  const updateRegistrationStatus = useCallback((id, status) => {
+  const updateRegistrationStatus = useCallback(async (id, status) => {
+    const response = await apiRequest(`/admin/registrations/${encodeURIComponent(id)}/status`, {
+      method: 'PUT',
+      body: { status },
+    });
     setRegistrations((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status } : item))
+      prev.map((item) => (item.id === id ? response.data : item))
     );
+    return response;
   }, []);
 
-  const deleteRegistration = useCallback((id) => {
+  const deleteRegistration = useCallback(async (id) => {
+    await apiRequest(`/admin/registrations/${encodeURIComponent(id)}`, { method: 'DELETE' });
     setRegistrations((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
@@ -222,6 +220,7 @@ export function DataProvider({ children }) {
         updateTraining,
         deleteTraining,
         registrations,
+        registrationsLoading,
         addRegistration,
         updateRegistrationStatus,
         deleteRegistration,

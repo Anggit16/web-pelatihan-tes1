@@ -45,6 +45,22 @@ function slugify(text) {
     .replace(/-+/g, '-');
 }
 
+function createUniqueSlug(text, items, currentId = null) {
+  const base = slugify(text) || 'pelatihan';
+  const existingSlugs = new Set(
+    items.filter((item) => item.id !== currentId).map((item) => item.slug)
+  );
+  let slug = base;
+  let suffix = 2;
+
+  while (existingSlugs.has(slug)) {
+    slug = `${base}-${suffix}`;
+    suffix += 1;
+  }
+
+  return slug;
+}
+
 function createEmptyForm() {
   return {
     title: '',
@@ -94,6 +110,8 @@ export default function AdminTrainingsPage() {
   const [formState, setFormState] = useState(createEmptyForm);
   const [errors, setErrors] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('action') === 'create') {
@@ -109,11 +127,11 @@ export default function AdminTrainingsPage() {
       const matchMethod = methodFilter === 'Semua' || item.method === methodFilter;
       const matchQ =
         !q ||
-        item.title.toLowerCase().includes(q) ||
-        item.shortTitle.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q) ||
-        item.certification.toLowerCase().includes(q) ||
-        item.location.toLowerCase().includes(q);
+        String(item.title || '').toLowerCase().includes(q) ||
+        String(item.shortTitle || '').toLowerCase().includes(q) ||
+        String(item.category || '').toLowerCase().includes(q) ||
+        String(item.certification || '').toLowerCase().includes(q) ||
+        String(item.location || '').toLowerCase().includes(q);
       return matchType && matchMethod && matchQ;
     });
   }, [trainings, searchQuery, typeFilter, methodFilter]);
@@ -184,7 +202,7 @@ export default function AdminTrainingsPage() {
     }));
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const errs = {};
 
@@ -289,40 +307,72 @@ export default function AdminTrainingsPage() {
       ],
     };
 
-    if (editingId) {
-      updateTraining(editingId, payload);
-      showToast({
-        type: 'success',
-        title: 'Data Pelatihan Diperbarui',
-        message: `Program "${payload.shortTitle}" berhasil diperbarui dan langsung aktif di katalog.`,
-      });
-    } else {
-      const generatedId = `${slugify(formState.shortTitle).slice(0, 24)}-${Date.now().toString().slice(-4)}`;
-      const newRecord = {
-        id: generatedId,
-        slug: `${slugify(formState.shortTitle)}-${Date.now().toString().slice(-4)}`,
-        ...payload,
-      };
-      addTraining(newRecord);
-      showToast({
-        type: 'success',
-        title: 'Program Pelatihan Ditambahkan',
-        message: `Program "${payload.shortTitle}" kini tersedia pada katalog publik.`,
-      });
-    }
+    setIsSaving(true);
+    try {
+      if (editingId) {
+        const existingTraining = trainings.find((item) => item.id === editingId);
+        const shortTitleChanged = existingTraining?.shortTitle?.trim() !== payload.shortTitle;
+        await updateTraining(editingId, {
+          ...payload,
+          slug: shortTitleChanged
+            ? createUniqueSlug(payload.shortTitle, trainings, editingId)
+            : existingTraining?.slug || createUniqueSlug(payload.shortTitle, trainings, editingId),
+        });
+        showToast({
+          type: 'success',
+          title: 'Data Pelatihan Diperbarui',
+          message: `Program "${payload.shortTitle}" berhasil diperbarui dan ditampilkan di katalog.`,
+        });
+      } else {
+        const generatedId =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? `training-${crypto.randomUUID()}`
+            : `training-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const newRecord = {
+          id: generatedId,
+          slug: createUniqueSlug(payload.shortTitle, trainings),
+          ...payload,
+        };
+        await addTraining(newRecord);
+        showToast({
+          type: 'success',
+          title: 'Program Pelatihan Ditambahkan',
+          message: `Program "${payload.shortTitle}" kini tersedia pada katalog publik.`,
+        });
+      }
 
-    setModalOpen(false);
+      setModalOpen(false);
+    } catch (error) {
+      showToast({
+        type: 'error',
+        title: 'Perubahan Belum Tersimpan',
+        message: error.message || 'Periksa koneksi backend dan konfigurasi database, lalu coba lagi.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleteTarget) return;
-    deleteTraining(deleteTarget.id);
-    showToast({
-      type: 'success',
-      title: 'Pelatihan Dihapus',
-      message: `Program "${deleteTarget.shortTitle}" telah dihapus dari katalog.`,
-    });
-    setDeleteTarget(null);
+    setIsDeleting(true);
+    try {
+      await deleteTraining(deleteTarget.id);
+      showToast({
+        type: 'success',
+        title: 'Pelatihan Dihapus',
+        message: `Program "${deleteTarget.shortTitle}" telah dihapus dari katalog.`,
+      });
+      setDeleteTarget(null);
+    } catch (error) {
+      showToast({
+        type: 'error',
+        title: 'Pelatihan Belum Terhapus',
+        message: error.message || 'Periksa koneksi backend dan coba kembali.',
+      });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -913,9 +963,14 @@ export default function AdminTrainingsPage() {
                   </button>
                   <button
                     type="submit"
+                    disabled={isSaving}
                     className="rounded-full bg-[#15549A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1D63B8]"
                   >
-                    {editingId ? 'Simpan Perubahan' : 'Simpan & Publikasikan'}
+                    {isSaving
+                      ? 'Menyimpan...'
+                      : editingId
+                        ? 'Simpan Perubahan'
+                        : 'Simpan & Publikasikan'}
                   </button>
                 </div>
               </form>
@@ -961,9 +1016,10 @@ export default function AdminTrainingsPage() {
                 <button
                   type="button"
                   onClick={confirmDelete}
-                  className="rounded-full bg-[#DC2626] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B91C1C]"
+                  disabled={isDeleting}
+                  className="rounded-full bg-[#DC2626] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Ya, Hapus Program
+                  {isDeleting ? 'Menghapus...' : 'Ya, Hapus Program'}
                 </button>
               </div>
             </motion.div>

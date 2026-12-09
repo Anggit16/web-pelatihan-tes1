@@ -131,7 +131,7 @@ export default function TrainingDetailPage() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = {
       fullName: validateField('fullName', formData.fullName),
@@ -154,8 +154,8 @@ export default function TrainingDetailPage() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      addRegistration({
+    try {
+      await addRegistration({
         source: 'Detail Pelatihan',
         trainingTitle: training.title,
         applicantName: formData.fullName.trim(),
@@ -168,7 +168,6 @@ export default function TrainingDetailPage() {
         preferredDate: training.dateRange,
         notes: formData.notes.trim(),
       });
-      setIsSubmitting(false);
       showToast({
         type: 'success',
         title: 'Pendaftaran Terkirim',
@@ -183,7 +182,11 @@ export default function TrainingDetailPage() {
         notes: '',
       });
       setErrors({});
-    }, 500);
+    } catch (error) {
+      showToast({ type: 'error', title: 'Pendaftaran Belum Tersimpan', message: error.message });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
