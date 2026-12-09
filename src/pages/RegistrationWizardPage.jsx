@@ -22,6 +22,7 @@ export default function RegistrationWizardPage() {
   const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     trainingTitle: trainings[0]?.title || '',
@@ -106,7 +107,7 @@ export default function RegistrationWizardPage() {
     setStep((prev) => Math.max(1, prev - 1));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateStep(3)) {
       showToast({
@@ -117,27 +118,34 @@ export default function RegistrationWizardPage() {
       return;
     }
 
-    addRegistration({
-      source: 'Wizard In-House',
-      trainingTitle: resolvedTitle,
-      applicantName: formData.picName.trim(),
-      picPosition: formData.picPosition.trim(),
-      companyName: formData.companyName.trim(),
-      email: formData.companyEmail.trim(),
-      phone: formData.whatsappNumber.trim(),
-      participants: Number(formData.participantCount),
-      method: formData.method,
-      cityLocation: formData.cityLocation.trim(),
-      preferredDate: formData.estimatedDate,
-      notes: `Pengajuan melalui Wizard 3 Langkah (${formData.picPosition || 'PIC Perusahaan'})`,
-    });
+    setIsSubmitting(true);
+    try {
+      await addRegistration({
+        source: 'Wizard In-House',
+        trainingTitle: resolvedTitle,
+        applicantName: formData.picName.trim(),
+        picPosition: formData.picPosition.trim(),
+        companyName: formData.companyName.trim(),
+        email: formData.companyEmail.trim(),
+        phone: formData.whatsappNumber.trim(),
+        participants: Number(formData.participantCount),
+        method: formData.method,
+        cityLocation: formData.cityLocation.trim(),
+        preferredDate: formData.estimatedDate,
+        notes: `Pengajuan melalui Wizard 3 Langkah (${formData.picPosition || 'PIC Perusahaan'})`,
+      });
 
-    setIsSubmitted(true);
-    showToast({
-      type: 'success',
-      title: 'Pengajuan Pelatihan Diterima',
-      message: `Permintaan dari ${formData.companyName} telah kami catat. Proposal penawaran akan segera dikirimkan ke ${formData.companyEmail}.`,
-    });
+      setIsSubmitted(true);
+      showToast({
+        type: 'success',
+        title: 'Pengajuan Pelatihan Terkirim',
+        message: `Permintaan dari ${formData.companyName} telah tersimpan dan menunggu konfirmasi tim kami.`,
+      });
+    } catch (error) {
+      showToast({ type: 'error', title: 'Pendaftaran Belum Tersimpan', message: error.message });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const resolvedTitle =
@@ -231,8 +239,7 @@ export default function RegistrationWizardPage() {
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
                     Terima kasih, <strong>{formData.picName}</strong> ({formData.companyName}).
-                    Pengajuan pelatihan Anda telah tercatat dalam sistem Fresh Consultant. Tim kami
-                    akan mengirimkan penawaran resmi ke{' '}
+                    Pengajuan pelatihan Anda telah tersimpan dan menunggu konfirmasi tim kami. Pemberitahuan status akan dikirim ke{' '}
                     <span className="font-semibold text-[#1E293B]">{formData.companyEmail}</span>{' '}
                     atau menghubungi nomor WhatsApp{' '}
                     <span className="font-semibold text-[#1E293B]">{formData.whatsappNumber}</span>.
@@ -687,9 +694,10 @@ export default function RegistrationWizardPage() {
                       ) : (
                         <button
                           type="submit"
-                          className="inline-flex h-11 items-center justify-center rounded-full bg-[#15549A] px-7 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#1D63B8]"
+                          disabled={isSubmitting}
+                          className="inline-flex h-11 items-center justify-center rounded-full bg-[#15549A] px-7 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#1D63B8] disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          Kirim Pendaftaran
+                          {isSubmitting ? 'Menyimpan...' : 'Kirim Pendaftaran'}
                         </button>
                       )}
                     </div>
