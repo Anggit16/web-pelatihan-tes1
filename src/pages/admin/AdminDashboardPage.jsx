@@ -15,7 +15,7 @@ import { useAppData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 
 export default function AdminDashboardPage() {
-  const { trainings, registrations, updateRegistrationStatus } = useAppData();
+  const { trainings, registrations, registrationsLoading, updateRegistrationStatus } = useAppData();
   const { showToast } = useToast();
 
   const pendingCount = registrations.filter((r) => r.status === 'Menunggu').length;
@@ -58,13 +58,17 @@ export default function AdminDashboardPage() {
     },
   ];
 
-  const handleQuickStatus = (item, status) => {
-    updateRegistrationStatus(item.id, status);
-    showToast({
-      type: status === 'Diterima' ? 'success' : 'error',
-      title: status === 'Diterima' ? 'Pendaftaran Diterima' : 'Pendaftaran Ditolak',
-      message: `Pengajuan ${item.id} (${item.companyName}) ditandai sebagai ${status}.`,
-    });
+  const handleQuickStatus = async (item, status) => {
+    try {
+      const response = await updateRegistrationStatus(item.id, status);
+      showToast({
+        type: response.email_sent === false ? 'error' : status === 'Diterima' ? 'success' : 'error',
+        title: response.email_sent === false ? 'Status Tersimpan, Email Gagal' : `Pendaftaran ${status}`,
+        message: response.email_message || `Pengajuan ${item.id} (${item.companyName}) ditandai sebagai ${status}.`,
+      });
+    } catch (error) {
+      showToast({ type: 'error', title: 'Status Belum Tersimpan', message: error.message });
+    }
   };
 
   return (
@@ -141,7 +145,9 @@ export default function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                {registrations.slice(0, 5).map((item, idx) => (
+                {registrationsLoading ? (
+                  <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-[#64748B]">Memuat data pendaftaran...</td></tr>
+                ) : registrations.slice(0, 5).map((item, idx) => (
                   <tr key={item.id} className={idx % 2 === 1 ? 'bg-[#F4F7FB]/70' : ''}>
                     <td className="px-4 py-3.5">
                       <p className="font-semibold text-[#1E293B]">{item.applicantName}</p>

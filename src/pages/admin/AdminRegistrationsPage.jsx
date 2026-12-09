@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   CheckCircle2,
   Eye,
+  Mail,
   Plus,
   Search,
   Trash2,
@@ -19,6 +20,7 @@ const statusTabs = ['Semua', 'Menunggu', 'Diterima', 'Ditolak'];
 export default function AdminRegistrationsPage() {
   const {
     registrations,
+    registrationsLoading,
     trainings,
     addRegistration,
     updateRegistrationStatus,
@@ -31,6 +33,8 @@ export default function AdminRegistrationsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [detailItem, setDetailItem] = useState(null);
   const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [busyRegistrationId, setBusyRegistrationId] = useState(null);
+  const [isSavingManual, setIsSavingManual] = useState(false);
 
   // Form Input Pendaftaran Manual (dari WhatsApp/Telepon)
   const [manualForm, setManualForm] = useState({
@@ -47,6 +51,13 @@ export default function AdminRegistrationsPage() {
   });
   const [manualErrors, setManualErrors] = useState({});
 
+  useEffect(() => {
+    if (trainings.length === 0) return;
+    setManualForm((previous) =>
+      previous.trainingTitle ? previous : { ...previous, trainingTitle: trainings[0].title }
+    );
+  }, [trainings]);
+
   const filteredList = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return registrations.filter((item) => {
@@ -54,37 +65,47 @@ export default function AdminRegistrationsPage() {
       const matchMethod = methodFilter === 'Semua' || item.method === methodFilter;
       const matchQuery =
         !q ||
-        item.id.toLowerCase().includes(q) ||
-        item.applicantName.toLowerCase().includes(q) ||
-        item.companyName.toLowerCase().includes(q) ||
-        item.trainingTitle.toLowerCase().includes(q);
+        String(item.id).toLowerCase().includes(q) ||
+        String(item.applicantName || '').toLowerCase().includes(q) ||
+        String(item.companyName || '').toLowerCase().includes(q) ||
+        String(item.trainingTitle || '').toLowerCase().includes(q);
       return matchStatus && matchMethod && matchQuery;
     });
   }, [registrations, statusFilter, methodFilter, searchQuery]);
 
-  const handleStatusChange = (item, newStatus) => {
-    updateRegistrationStatus(item.id, newStatus);
-    if (detailItem && detailItem.id === item.id) {
-      setDetailItem({ ...item, status: newStatus });
+  const handleStatusChange = async (item, newStatus) => {
+    setBusyRegistrationId(item.id);
+    try {
+      const response = await updateRegistrationStatus(item.id, newStatus);
+      setDetailItem((current) =>
+        current?.id === item.id ? response.data : current
+      );
+      showToast({
+        type: response.email_sent === false ? 'error' : newStatus === 'Ditolak' ? 'error' : 'success',
+        title: response.email_sent === false ? 'Status Tersimpan, Email Gagal' : `Status Diperbarui: ${newStatus}`,
+        message: response.email_message || `Data ${item.id} telah ditandai ${newStatus}.`,
+      });
+    } catch (error) {
+      showToast({ type: 'error', title: 'Status Belum Tersimpan', message: error.message });
+    } finally {
+      setBusyRegistrationId(null);
     }
-    showToast({
-      type: newStatus === 'Diterima' ? 'success' : 'error',
-      title: `Status Diperbarui: ${newStatus}`,
-      message: `Data pendaftaran ${item.id} atas nama ${item.applicantName} telah ditandai ${newStatus}.`,
-    });
   };
 
-  const handleDelete = (item) => {
-    deleteRegistration(item.id);
-    if (detailItem?.id === item.id) setDetailItem(null);
-    showToast({
-      type: 'success',
-      title: 'Data Dihapus',
-      message: `Pendaftaran ${item.id} telah dihapus dari daftar.`,
-    });
+  const handleDelete = async (item) => {
+    setBusyRegistrationId(item.id);
+    try {
+      await deleteRegistration(item.id);
+      if (detailItem?.id === item.id) setDetailItem(null);
+      showToast({ type: 'success', title: 'Data Dihapus', message: `Pendaftaran ${item.id} telah dihapus dari database.` });
+    } catch (error) {
+      showToast({ type: 'error', title: 'Data Belum Dihapus', message: error.message });
+    } finally {
+      setBusyRegistrationId(null);
+    }
   };
 
-  const handleManualSubmit = (e) => {
+  const handleManualSubmit = async (e) => {
     e.preventDefault();
     const errs = {};
     if (manualForm.applicantName.trim().length < 3) {
@@ -113,33 +134,38 @@ export default function AdminRegistrationsPage() {
       return;
     }
 
-    const created = addRegistration({
-      ...manualForm,
-      participants: Number(manualForm.participants),
-      source: 'Input Admin',
-      status: 'Diterima',
-    });
+    setIsSavingManual(true);
+    try {
+      const created = await addRegistration({
+        ...manualForm,
+        participants: Number(manualForm.participants),
+        source: 'Input Admin',
+      });
 
-    setManualModalOpen(false);
-    setManualErrors({});
-    setManualForm({
-      trainingTitle: trainings[0]?.title || '',
-      applicantName: '',
-      companyName: '',
-      email: '',
-      phone: '',
-      participants: '1',
-      method: 'Offline',
-      cityLocation: 'Yogyakarta',
-      preferredDate: '',
-      notes: '',
-    });
-
-    showToast({
-      type: 'success',
-      title: 'Pendaftaran Manual Dicatat',
-      message: `Data ${created.id} (${created.companyName}) berhasil ditambahkan dengan status Diterima.`,
-    });
+      setManualModalOpen(false);
+      setManualErrors({});
+      setManualForm({
+        trainingTitle: trainings[0]?.title || '',
+        applicantName: '',
+        companyName: '',
+        email: '',
+        phone: '',
+        participants: '1',
+        method: 'Offline',
+        cityLocation: 'Yogyakarta',
+        preferredDate: '',
+        notes: '',
+      });
+      showToast({
+        type: 'success',
+        title: 'Pendaftaran Manual Dicatat',
+        message: `Data ${created.id} (${created.companyName}) disimpan dengan status Menunggu.`,
+      });
+    } catch (error) {
+      showToast({ type: 'error', title: 'Pendaftaran Belum Tersimpan', message: error.message });
+    } finally {
+      setIsSavingManual(false);
+    }
   };
 
   return (
@@ -252,7 +278,7 @@ export default function AdminRegistrationsPage() {
               {filteredList.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-sm text-[#64748B]">
-                    Tidak ada data pendaftaran yang sesuai filter saat ini.
+                    {registrationsLoading ? 'Memuat data pendaftaran...' : 'Tidak ada data pendaftaran yang sesuai filter saat ini.'}
                   </td>
                 </tr>
               ) : (
@@ -333,6 +359,19 @@ export default function AdminRegistrationsPage() {
                           >
                             <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
                             <span>Tolak</span>
+                          </button>
+                        )}
+
+                        {['Diterima', 'Ditolak'].includes(item.status) && !item.statusEmailSentAt && (
+                          <button
+                            type="button"
+                            onClick={() => handleStatusChange(item, item.status)}
+                            disabled={busyRegistrationId === item.id}
+                            title="Kirim ulang email status"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#15549A] transition-colors duration-200 hover:border-[#15549A] disabled:opacity-50"
+                          >
+                            <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <span>Kirim ulang</span>
                           </button>
                         )}
 
@@ -664,9 +703,10 @@ export default function AdminRegistrationsPage() {
                   </button>
                   <button
                     type="submit"
-                    className="rounded-full bg-[#15549A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1D63B8]"
+                    disabled={isSavingManual}
+                    className="rounded-full bg-[#15549A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1D63B8] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Simpan Pendaftaran
+                    {isSavingManual ? 'Menyimpan...' : 'Simpan Pendaftaran'}
                   </button>
                 </div>
               </form>

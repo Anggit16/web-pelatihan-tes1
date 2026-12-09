@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import BrandLogo from '../../components/BrandLogo';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import { useToast } from '../../context/ToastContext';
 import { isValidEmail } from '../../utils/validation';
 
 export default function AdminLoginPage() {
-  const { isAuthenticated, login } = useAdminAuth();
+  const { isAuthenticated, isChecking, login } = useAdminAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -23,18 +23,12 @@ export default function AdminLoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isChecking && isAuthenticated) {
       navigate(redirectTarget, { replace: true });
     }
-  }, [isAuthenticated, navigate, redirectTarget]);
+  }, [isAuthenticated, isChecking, navigate, redirectTarget]);
 
-  const handleFillDemo = () => {
-    setEmail('admin@freshconsultant.co.id');
-    setPassword('FreshK3#2026');
-    setErrors({});
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const nextErrors = {};
 
@@ -56,27 +50,25 @@ export default function AdminLoginPage() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      const result = login({ email, password, remember });
-      setIsSubmitting(false);
+    const result = await login({ email, password, remember });
+    setIsSubmitting(false);
 
-      if (!result.ok) {
-        setErrors({ form: result.message });
-        showToast({
-          type: 'error',
-          title: 'Login Gagal',
-          message: result.message,
-        });
-        return;
-      }
-
+    if (!result.ok) {
+      setErrors({ form: result.message });
       showToast({
-        type: 'success',
-        title: 'Login Berhasil',
-        message: `Selamat datang di Portal Admin, ${result.user.name}.`,
+        type: 'error',
+        title: 'Login Gagal',
+        message: result.message,
       });
-      navigate(redirectTarget, { replace: true });
-    }, 350);
+      return;
+    }
+
+    showToast({
+      type: 'success',
+      title: 'Login Berhasil',
+      message: `Selamat datang di Portal Admin, ${result.user.name}.`,
+    });
+    navigate(redirectTarget, { replace: true });
   };
 
   return (
@@ -142,25 +134,9 @@ export default function AdminLoginPage() {
                 </p>
               </div>
 
-              {/* Demo Credentials Box */}
-              <div className="mt-6 flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] p-4 sm:flex-row sm:items-center">
-                <div className="text-xs text-[#1E293B]">
-                  <p className="font-bold text-[#15549A]">Akun Demo Administrator</p>
-                  <p className="mt-1 text-[#64748B]">
-                    Email: <span className="font-semibold text-[#1E293B]">admin@freshconsultant.co.id</span>
-                  </p>
-                  <p className="text-[#64748B]">
-                    Sandi: <span className="font-semibold text-[#1E293B]">FreshK3#2026</span>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleFillDemo}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#15549A] bg-white px-4 py-2 text-xs font-semibold text-[#15549A] transition-colors duration-200 hover:bg-[#15549A] hover:text-white"
-                >
-                  <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>Isi Otomatis</span>
-                </button>
+              <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F4F7FB] p-4 text-xs leading-relaxed text-[#64748B]">
+                Akses administrator diverifikasi oleh backend. Gunakan kredensial yang
+                dikonfigurasi oleh pengelola sistem.
               </div>
 
               {errors.form && (
@@ -191,7 +167,7 @@ export default function AdminLoginPage() {
                         setEmail(e.target.value);
                         if (errors.email || errors.form) setErrors({});
                       }}
-                      placeholder="admin@freshconsultant.co.id"
+                      placeholder="bocahterhormat628@gmail.com"
                       className={`h-12 w-full rounded-xl border pl-11 pr-4 text-sm text-[#1E293B] placeholder-[#64748B] focus:outline-none ${
                         errors.email
                           ? 'border-[#DC2626]'
